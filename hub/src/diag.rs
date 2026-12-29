@@ -1,6 +1,7 @@
 //! Text for bug reports: versions, dongle state, recent readings. Contains no personal data:
 //! no user name, no paths, no device serial numbers.
 
+use crate::hid;
 use crate::worker::State;
 use windows::Win32::Foundation::ERROR_SUCCESS;
 use windows::Win32::System::Registry::*;
@@ -38,6 +39,15 @@ fn windows_version() -> String {
     format!("{name} {display} (build {build})").replace("  ", " ")
 }
 
+fn dongle_line(present: bool) -> String {
+    match (present, hid::dongle_kind()) {
+        (true, Some(kind)) => format!("Dongle {} present: true", kind.pid_str()),
+        (false, Some(kind)) => format!("Dongle {} present: false", kind.pid_str()),
+        (true, None) => "Dongle unknown present: true".into(),
+        (false, None) => "Dongle present: false".into(),
+    }
+}
+
 pub fn report(version: &str, webview: Option<String>, s: &State) -> String {
     let mut out = String::new();
     let mut line = |t: String| {
@@ -48,7 +58,7 @@ pub fn report(version: &str, webview: Option<String>, s: &State) -> String {
     line(format!("Windows: {}", windows_version()));
     line(format!("WebView2: {}", webview.as_deref().unwrap_or("unknown")));
     line(format!("Language: {:?} (setting {:?})", s.lang, s.settings.language));
-    line(format!("Dongle 046D:0ACB present: {}", s.dongle));
+    line(dongle_line(s.dongle));
     line(format!("Last error: {}", s.error.as_deref().unwrap_or("none")));
     match &s.battery {
         Some(b) => line(format!(
